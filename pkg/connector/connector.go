@@ -96,9 +96,16 @@ type Config struct {
 //go:embed example-config.yaml
 var ExampleConfig string
 
+// upgradeConfig carries the user's values into the example config on every
+// start. A key not copied here is silently reset to its default.
 func upgradeConfig(helper configupgrade.Helper) {
-	// Copy config fields across upgrades here.
-	// e.g.: helper.Copy(configupgrade.Str, "device_id")
+	helper.Copy(configupgrade.Int, "poll_interval_seconds")
+	helper.Copy(configupgrade.Str, "api_base_url")
+	helper.Copy(configupgrade.Str, "user_agent")
+	helper.Copy(configupgrade.Str, "proxy")
+	helper.Copy(configupgrade.Int, "initial_backfill_max_pages")
+	helper.Copy(configupgrade.Int, "initial_backfill_max_conversations")
+	helper.Copy(configupgrade.Int, "initial_backfill_lookback_hours")
 }
 
 // GetConfig returns the example config string, a pointer to the config struct
