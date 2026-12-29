@@ -54,8 +54,8 @@ func (tc *TikTokConnector) GetName() bridgev2.BridgeName {
 	return bridgev2.BridgeName{
 		DisplayName: "TikTok",
 		NetworkURL:  "https://www.tiktok.com",
-		// TODO: upload a real TikTok icon to a Matrix server and replace this URI.
-		NetworkIcon:      "mxc://maunium.net/TODO",
+		// Uploaded to the deploying account's Beeper media repo.
+		NetworkIcon:      "mxc://local.beeper.com/dazaike01_Yixm1GCSaPGYaaurt0qzIwSVA2Ar3OXUA2vAtWr4Y5oFzd0DPBO4b1i5uyKYcFCu",
 		NetworkID:        "tiktok",
 		BeeperBridgeType: "github.com/httpjamesm/matrix-tiktok",
 		// Port chosen to avoid conflicts; register at https://mau.fi/ports if needed.
