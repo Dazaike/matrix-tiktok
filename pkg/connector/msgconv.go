@@ -55,7 +55,7 @@ func (tc *TikTokClient) convertMessage(
 	case "video":
 		return tc.convertVideoMessage(ctx, portal, intent, msg)
 	case "photo":
-		return tc.convertPhotoMessage(ctx, portal, intent, msg)
+		return tc.convertSharedPost(ctx, portal, intent, msg)
 	default:
 		// Any other unsupported type falls back to a
 		// notice so the user knows something arrived even if we can't render it.
@@ -320,7 +320,7 @@ func (tc *TikTokClient) convertVideoMessage(
 	msg libtiktok.Message,
 ) (*bridgev2.ConvertedMessage, error) {
 	if msg.MessageSubtype != "private_video" {
-		return tc.convertSharedPost(ctx, portal, intent, msg, msg.MediaURL)
+		return tc.convertSharedPost(ctx, portal, intent, msg)
 	}
 
 	data, mime, err := tc.apiClient.DownloadPrivateVideo(ctx, msg.MediaURL)
@@ -386,17 +386,6 @@ func (tc *TikTokClient) convertVideoMessage(
 			},
 		},
 	}, nil
-}
-
-// convertPhotoMessage renders a shared TikTok photo post (photomode, aweType
-// 810). Its link is already part of msg.Text; msg.MediaURL is the cover.
-func (tc *TikTokClient) convertPhotoMessage(
-	ctx context.Context,
-	portal *bridgev2.Portal,
-	intent bridgev2.MatrixAPI,
-	msg libtiktok.Message,
-) (*bridgev2.ConvertedMessage, error) {
-	return tc.convertSharedPost(ctx, portal, intent, msg, "")
 }
 
 var hashtagPattern = regexp.MustCompile(`#[\p{L}\p{M}\p{N}_]+`)

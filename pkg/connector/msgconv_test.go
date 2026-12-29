@@ -57,8 +57,9 @@ func TestConvertMessage_sharedVideoIsSentAsLink(t *testing.T) {
 		t.Fatalf("convertMessage: %v", err)
 	}
 	got := cm.Parts[0].Content
-	if got.MsgType != event.MsgText || got.Body != "clip\nhttps://www.tiktok.com/@/video/123" {
-		t.Fatalf("got msgtype=%s body=%q", got.MsgType, got.Body)
+	want := `<a href="https://www.tiktok.com/@/video/123">clip</a>`
+	if got.MsgType != event.MsgText || got.Body != "clip" || got.FormattedBody != want {
+		t.Fatalf("got msgtype=%s body=%q html=%q", got.MsgType, got.Body, got.FormattedBody)
 	}
 }
 
@@ -82,20 +83,24 @@ func TestConvertMessage_sharedPostShowsCoverWithoutHashtags(t *testing.T) {
 	raw := []byte(`{"cover_url":{"url_list":["` + cdn.URL + `"]},"cover_width":1080,"cover_height":1920}`)
 
 	for name, tt := range map[string]struct {
-		msg  libtiktok.Message
-		want string
+		msg              libtiktok.Message
+		label, linkedURL string
 	}{
 		"video": {
 			libtiktok.Message{Type: "video", Text: "We're locked in!! #tiktok #finals ", MediaURL: "https://www.tiktok.com/@/video/1", RawContentJSON: raw},
-			"We're locked in!!\nhttps://www.tiktok.com/@/video/1",
+			"We're locked in!!", "https://www.tiktok.com/@/video/1",
 		},
 		"video with only hashtags": {
 			libtiktok.Message{Type: "video", Text: "#fyp #día", MediaURL: "https://www.tiktok.com/@/video/1", RawContentJSON: raw},
-			"https://www.tiktok.com/@/video/1",
+			"Video", "https://www.tiktok.com/@/video/1",
 		},
 		"photo": {
-			libtiktok.Message{Type: "photo", Text: "a sound #fyp\nhttps://www.tiktok.com/@/photo/2", MediaURL: cdn.URL, RawContentJSON: raw},
-			"a sound\nhttps://www.tiktok.com/@/photo/2",
+			libtiktok.Message{Type: "photo", Text: "a sound #fyp", MediaURL: "https://www.tiktok.com/@/photo/2", RawContentJSON: raw},
+			"a sound", "https://www.tiktok.com/@/photo/2",
+		},
+		"photo without caption": {
+			libtiktok.Message{Type: "photo", MediaURL: "https://www.tiktok.com/@/photo/2", RawContentJSON: raw},
+			"Photo", "https://www.tiktok.com/@/photo/2",
 		},
 	} {
 		cm, err := tc.convertMessage(context.Background(), portal, uploadOnlyIntent{}, tt.msg)
@@ -103,8 +108,11 @@ func TestConvertMessage_sharedPostShowsCoverWithoutHashtags(t *testing.T) {
 			t.Fatalf("%s: convertMessage: %v", name, err)
 		}
 		got := cm.Parts[0].Content
-		if got.MsgType != event.MsgImage || got.URL != "mxc://test/cover" || got.Body != tt.want {
+		if got.MsgType != event.MsgImage || got.URL != "mxc://test/cover" || got.Body != tt.label {
 			t.Fatalf("%s: msgtype=%s url=%s body=%q", name, got.MsgType, got.URL, got.Body)
+		}
+		if want := `<a href="` + tt.linkedURL + `">` + event.TextToHTML(tt.label) + `</a>`; got.FormattedBody != want {
+			t.Fatalf("%s: html=%q, want %q", name, got.FormattedBody, want)
 		}
 		if got.Info.Width != 1080 || got.Info.Height != 1920 {
 			t.Fatalf("%s: size %dx%d", name, got.Info.Width, got.Info.Height)
@@ -128,14 +136,13 @@ func TestApplyTikTokVideoCaption(t *testing.T) {
 	if content.FileName != "video.mp4" {
 		t.Fatalf("FileName = %q, want original body as filename", content.FileName)
 	}
-	wantBody := "A < B\nhttps://www.tiktok.com/@user/video/123?x=1&y=2"
-	if content.Body != wantBody {
-		t.Fatalf("Body = %q, want %q", content.Body, wantBody)
+	if content.Body != "A < B" {
+		t.Fatalf("Body = %q, want the caption without the URL", content.Body)
 	}
 	if content.Format != event.FormatHTML {
 		t.Fatalf("Format = %q, want HTML", content.Format)
 	}
-	wantHTML := `A &lt; B<br><a href="https://www.tiktok.com/@user/video/123?x=1&amp;y=2">https://www.tiktok.com/@user/video/123?x=1&amp;y=2</a>`
+	wantHTML := `<a href="https://www.tiktok.com/@user/video/123?x=1&amp;y=2">A &lt; B</a>`
 	if content.FormattedBody != wantHTML {
 		t.Fatalf("FormattedBody = %q, want %q", content.FormattedBody, wantHTML)
 	}

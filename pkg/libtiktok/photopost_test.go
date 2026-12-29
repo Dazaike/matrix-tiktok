@@ -28,21 +28,19 @@ const photoPostContent = `{
 }`
 
 func TestParseMessageContent_photoPostAweType810(t *testing.T) {
-	// The cover, the sound name as caption, and a link built from the item ID.
-	msgType, text, mediaURL, mimeType := parseMessageContent(
+	// The sound name as caption and a link built from the item ID. The cover is
+	// read from the content JSON at conversion time.
+	msgType, text, mediaURL, _ := parseMessageContent(
 		context.Background(), []byte(photoPostContent),
 	)
 	if msgType != "photo" {
 		t.Fatalf("msgType = %q, want photo", msgType)
 	}
-	if mediaURL != "https://p16-common-sign.tiktokcdn.com/cover.jpeg?x-expires=1786449600" {
-		t.Fatalf("mediaURL = %q, want the first cover URL", mediaURL)
+	if !strings.HasPrefix(mediaURL, "https://www.tiktok.com/@/photo/") {
+		t.Fatalf("mediaURL = %q, want the post link", mediaURL)
 	}
-	if mimeType == "" {
-		t.Fatal("mimeType is empty; the cover would upload with no type")
-	}
-	if !strings.HasPrefix(text, "Never broke again\nhttps://www.tiktok.com/@/photo/") {
-		t.Fatalf("text = %q, want the sound name then the post link", text)
+	if text != "Never broke again" {
+		t.Fatalf("text = %q, want the sound name as the caption", text)
 	}
 }
 
