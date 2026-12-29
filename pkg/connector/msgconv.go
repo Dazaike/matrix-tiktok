@@ -2,10 +2,12 @@ package connector
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"html"
 	"io"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -309,8 +311,8 @@ func matrixToPermalinkUser(userID id.UserID) string {
 	return fmt.Sprintf("https://matrix.to/#/%s", url.PathEscape(string(userID)))
 }
 
-// convertVideoMessage renders a shared TikTok post as a link, and downloads and
-// uploads only private videos, which exist nowhere but in the DM.
+// convertVideoMessage renders a shared TikTok post as its cover and link, and
+// downloads and uploads only private videos, which exist nowhere but in the DM.
 func (tc *TikTokClient) convertVideoMessage(
 	ctx context.Context,
 	portal *bridgev2.Portal,
@@ -318,7 +320,7 @@ func (tc *TikTokClient) convertVideoMessage(
 	msg libtiktok.Message,
 ) (*bridgev2.ConvertedMessage, error) {
 	if msg.MessageSubtype != "private_video" {
-		return convertVideoFallback(msg), nil
+		return tc.convertSharedPost(ctx, portal, intent, msg, msg.MediaURL)
 	}
 
 	data, mime, err := tc.apiClient.DownloadPrivateVideo(ctx, msg.MediaURL)
@@ -387,50 +389,74 @@ func (tc *TikTokClient) convertVideoMessage(
 }
 
 // convertPhotoMessage renders a shared TikTok photo post (photomode, aweType
-// 810) as an m.image using the pre-signed cover URL TikTok puts in the DM
-// payload. No page scraping is involved, so this path does not inherit the
-// video downloader's fragility.
-//
-// Before this existed, 810 fell through to convertUnknownMessage and every
-// shared photo post arrived as the literal text "[unsupported message type:
-// type_810]" — with the cover URL, dimensions and item ID all discarded.
+// 810). Its link is already part of msg.Text; msg.MediaURL is the cover.
 func (tc *TikTokClient) convertPhotoMessage(
 	ctx context.Context,
 	portal *bridgev2.Portal,
 	intent bridgev2.MatrixAPI,
 	msg libtiktok.Message,
 ) (*bridgev2.ConvertedMessage, error) {
-	log := zerolog.Ctx(ctx)
-	pmeta := messageMetaFromLib(msg)
+	return tc.convertSharedPost(ctx, portal, intent, msg, "")
+}
 
-	// No cover URL means there is nothing to show but the link itself.
-	if msg.MediaURL == "" {
-		return convertVideoFallback(msg), nil
+var hashtagPattern = regexp.MustCompile(`#[\p{L}\p{M}\p{N}_]+`)
+
+// stripHashtags drops hashtags and the gaps and empty lines they leave behind.
+func stripHashtags(text string) string {
+	var lines []string
+	for _, line := range strings.Split(hashtagPattern.ReplaceAllString(text, ""), "\n") {
+		if words := strings.Fields(line); len(words) > 0 {
+			lines = append(lines, strings.Join(words, " "))
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+// convertSharedPost renders a shared video or photo post as the cover image
+// TikTok puts in the DM payload, captioned with the hashtag-free title and link.
+// Without a usable cover the caption is sent alone as text.
+func (tc *TikTokClient) convertSharedPost(
+	ctx context.Context,
+	portal *bridgev2.Portal,
+	intent bridgev2.MatrixAPI,
+	msg libtiktok.Message,
+	link string,
+) (*bridgev2.ConvertedMessage, error) {
+	var post struct {
+		Cover struct {
+			URLList []string `json:"url_list"`
+		} `json:"cover_url"`
+		Width  int `json:"cover_width"`
+		Height int `json:"cover_height"`
+	}
+	// A payload that does not decode simply has no cover.
+	_ = json.Unmarshal(msg.RawContentJSON, &post)
+
+	caption := msg
+	caption.Text = stripHashtags(msg.Text)
+	caption.MediaURL = link
+	if len(post.Cover.URLList) == 0 {
+		return convertVideoFallback(caption), nil
 	}
 
-	data, mime, err := tc.apiClient.DownloadCover(ctx, msg.MediaURL)
+	data, mime, err := tc.apiClient.DownloadCover(ctx, post.Cover.URLList[0])
 	if err != nil {
-		// Cover URLs are signed with an expiry, so a backfilled post from weeks
-		// ago can legitimately be past it. The caption still carries the link.
-		log.Debug().Err(err).Str("url", msg.MediaURL).
-			Msg("Failed to download TikTok photo cover; falling back to text")
-		return convertVideoFallback(msg), nil
+		// Cover URLs are signed with an expiry, so an old one can be past it.
+		zerolog.Ctx(ctx).Debug().Err(err).Str("url", post.Cover.URLList[0]).
+			Msg("Failed to download TikTok cover; falling back to text")
+		return convertVideoFallback(caption), nil
 	}
 
 	size := int64(len(data))
 	content := &event.MessageEventContent{
 		MsgType: event.MsgImage,
-		Body:    "photo.jpg",
+		Body:    "tiktok.jpg",
 		Info: &event.FileInfo{
 			MimeType: mime,
 			Size:     int(size),
+			Width:    post.Width,
+			Height:   post.Height,
 		},
-	}
-	if msg.MediaWidth > 0 {
-		content.Info.Width = msg.MediaWidth
-	}
-	if msg.MediaHeight > 0 {
-		content.Info.Height = msg.MediaHeight
 	}
 
 	mxcURL, encFile, err := intent.UploadMediaStream(
@@ -442,20 +468,20 @@ func (tc *TikTokClient) convertPhotoMessage(
 			if _, err := dest.Write(data); err != nil {
 				return nil, err
 			}
-			return &bridgev2.FileStreamResult{FileName: "photo.jpg", MimeType: mime}, nil
+			return &bridgev2.FileStreamResult{FileName: "tiktok.jpg", MimeType: mime}, nil
 		},
 	)
 	if err != nil {
-		return nil, fmt.Errorf("upload photo to Matrix: %w", err)
+		return nil, fmt.Errorf("upload cover to Matrix: %w", err)
 	}
 	content.URL = mxcURL
 	content.File = encFile
 
-	applyTikTokVideoCaption(content, msg)
+	applyTikTokVideoCaption(content, caption)
 
 	return &bridgev2.ConvertedMessage{
 		Parts: []*bridgev2.ConvertedMessagePart{
-			{Type: event.EventMessage, Content: content, DBMetadata: pmeta},
+			{Type: event.EventMessage, Content: content, DBMetadata: messageMetaFromLib(msg)},
 		},
 	}, nil
 }
