@@ -463,7 +463,7 @@ func TestParseReplyQuotedTextFromWire(t *testing.T) {
 func TestParseMessageContent_replyAweType703(t *testing.T) {
 	ctx := context.Background()
 	body := []byte(`{"aweType":703,"text":"this is a reply"}`)
-	msgType, text, _, _ := parseMessageContent(ctx, nil, body)
+	msgType, text, _, _ := parseMessageContent(ctx, body)
 	if msgType != "text" {
 		t.Fatalf("msgType = %q, want text", msgType)
 	}
@@ -472,10 +472,18 @@ func TestParseMessageContent_replyAweType703(t *testing.T) {
 	}
 }
 
+func TestParseMessageContent_sharedVideoLinksByItemID(t *testing.T) {
+	body := []byte(`{"aweType":800,"itemId":"6718335390845095173","uid":"1","content_title":"clip"}`)
+	msgType, text, mediaURL, _ := parseMessageContent(context.Background(), body)
+	if msgType != "video" || text != "clip" || mediaURL != "https://www.tiktok.com/@/video/6718335390845095173" {
+		t.Fatalf("got type=%q text=%q url=%q", msgType, text, mediaURL)
+	}
+}
+
 func TestParseMessageContent_placeholderHackJSONIsNotText(t *testing.T) {
 	ctx := context.Background()
 	body := []byte(`{"hack":"1"}`)
-	msgType, text, mediaURL, _ := parseMessageContent(ctx, nil, body)
+	msgType, text, mediaURL, _ := parseMessageContent(ctx, body)
 	if msgType != "" || text != "" || mediaURL != "" {
 		t.Fatalf("parseMessageContent(%q) = type=%q text=%q url=%q, want all empty", body, msgType, text, mediaURL)
 	}

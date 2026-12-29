@@ -40,6 +40,23 @@ func TestConvertMessage_doesNotIgnoreFailedPrivateImage(t *testing.T) {
 	}
 }
 
+func TestConvertMessage_sharedVideoIsSentAsLink(t *testing.T) {
+	// A nil apiClient: any download attempt would panic.
+	tc := &TikTokClient{}
+	cm, err := tc.convertMessage(context.Background(), nil, nil, libtiktok.Message{
+		Type:     "video",
+		Text:     "clip",
+		MediaURL: "https://www.tiktok.com/@/video/123",
+	})
+	if err != nil {
+		t.Fatalf("convertMessage: %v", err)
+	}
+	got := cm.Parts[0].Content
+	if got.MsgType != event.MsgText || got.Body != "clip\nhttps://www.tiktok.com/@/video/123" {
+		t.Fatalf("got msgtype=%s body=%q", got.MsgType, got.Body)
+	}
+}
+
 func TestApplyTikTokVideoCaption(t *testing.T) {
 	content := &event.MessageEventContent{
 		MsgType: event.MsgVideo,

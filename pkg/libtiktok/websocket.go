@@ -498,7 +498,7 @@ func (c *Client) parseChatEvent(ctx context.Context, env *tiktokpb.WebsocketEnve
 	senderID := strconv.FormatUint(detail.GetSenderUserId(), 10)
 	msgID := extractClientMsgIDFromTags(detail.GetTags())
 	wsContent := detail.GetContentJson()
-	msgType, text, mediaURL, mimeType := parseMessageContent(ctx, c, wsContent)
+	msgType, text, mediaURL, mimeType := parseMessageContent(ctx, wsContent)
 	messageSubtype := detail.GetMessageSubtype()
 	thumbURL := ""
 	decryptKey := ""

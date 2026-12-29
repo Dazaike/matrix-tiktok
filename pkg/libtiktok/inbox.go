@@ -137,7 +137,7 @@ func deduplicateReactions(in []Reaction) []Reaction {
 //	0, 700 → "text"  (REST API uses 0; WebSocket push uses 700)
 //	703    → "text"  (reply; same text field; parent id is protobuf message_reply, field 1)
 //	800    → "video" (shared TikTok post)
-func parseMessageContent(ctx context.Context, c *Client, contentBytes []byte) (msgType, text, mediaURL, mimeType string) {
+func parseMessageContent(ctx context.Context, contentBytes []byte) (msgType, text, mediaURL, mimeType string) {
 	if len(contentBytes) == 0 {
 		return
 	}
@@ -175,9 +175,7 @@ func parseMessageContent(ctx context.Context, c *Client, contentBytes []byte) (m
 	case 800:
 		msgType = "video"
 		if itemID, ok := content["itemId"].(string); ok && itemID != "" {
-			if handle := c.handleFor(ctx, content); handle != "" {
-				mediaURL = "https://www.tiktok.com/@" + handle + "/video/" + itemID
-			}
+			mediaURL = sharedPostURL("video", itemID)
 		}
 		if value, ok := content["content_title"].(string); ok {
 			text = value
@@ -207,9 +205,7 @@ func parseMessageContent(ctx context.Context, c *Client, contentBytes []byte) (m
 			mimeType = guessStickerMIMEFromURL(mediaURL)
 		}
 		if itemID, ok := content["itemId"].(string); ok && itemID != "" {
-			if handle := c.handleFor(ctx, content); handle != "" {
-				text = "https://www.tiktok.com/@" + handle + "/photo/" + itemID
-			}
+			text = sharedPostURL("photo", itemID)
 		}
 		// content_name is the sound, which is the only caption TikTok sends for
 		// these. Better than an empty bubble under the picture.
@@ -233,26 +229,11 @@ func parseMessageContent(ctx context.Context, c *Client, contentBytes []byte) (m
 	return
 }
 
-// handleFor resolves the poster's @handle from a shared-post payload's uid, so
-// a canonical tiktok.com/@handle/... link can be built.
-//
-// The nil-client guard matters: parseMessageContent is reachable with no client
-// (that is how its own tests drive it), and calling straight through to GetUser
-// dereferenced nil and panicked the whole sync loop rather than just skipping
-// the link.
-func (c *Client) handleFor(ctx context.Context, content map[string]any) string {
-	if c == nil {
-		return ""
-	}
-	uid, ok := content["uid"].(string)
-	if !ok || uid == "" {
-		return ""
-	}
-	user, err := c.GetUser(ctx, uid)
-	if err != nil || user == nil {
-		return ""
-	}
-	return user.UniqueID
+// sharedPostURL links a shared post by item ID alone. TikTok accepts an empty
+// @handle, so no profile lookup is needed: that API often answers 403, which
+// used to leave shared posts with no link at all.
+func sharedPostURL(kind, itemID string) string {
+	return "https://www.tiktok.com/@/" + kind + "/" + itemID
 }
 
 // stringListFromContent pulls a TikTok image object's url_list out of a decoded
@@ -616,7 +597,7 @@ func parseMessageEntry(ctx context.Context, c *Client, entry *tiktokpb.Conversat
 	serverID := entry.GetServerMessageId()
 	msgID := extractClientMsgIDFromTags(entry.GetTags())
 	contentJSON := entry.GetContentJson()
-	msgType, text, mediaURL, mimeType := parseMessageContent(ctx, c, contentJSON)
+	msgType, text, mediaURL, mimeType := parseMessageContent(ctx, contentJSON)
 	messageSubtype := entry.GetMessageSubtype()
 	thumbURL := ""
 	decryptKey := ""

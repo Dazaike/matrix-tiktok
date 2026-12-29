@@ -2,7 +2,6 @@ package connector
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"html"
 	"io"
@@ -310,50 +309,22 @@ func matrixToPermalinkUser(userID id.UserID) string {
 	return fmt.Sprintf("https://matrix.to/#/%s", url.PathEscape(string(userID)))
 }
 
-// convertVideoMessage downloads a shared TikTok video and uploads it to Matrix
-// as an m.video event. Shared TikTok post titles/URLs are attached as the
-// media caption so Matrix receives one event instead of separate video + text
-// messages.
-// If the download or upload fails for any reason, it falls back to a plain-text
-// message with the URL so the user can still open it manually.
-//
-// Download path:
-//  1. GET the TikTok video page URL (msg.MediaURL).
-//  2. Capture the Set-Cookie headers from that response.
-//  3. Parse the embedded __DEFAULT_SCOPE__ JSON to extract:
-//     __DEFAULT_SCOPE__["webapp.video-detail"].itemInfo.itemStruct.video.playAddr
-//  4. GET the play address using the captured cookies.
-//  5. Stream the resulting bytes to Matrix via intent.UploadMediaStream.
+// convertVideoMessage renders a shared TikTok post as a link, and downloads and
+// uploads only private videos, which exist nowhere but in the DM.
 func (tc *TikTokClient) convertVideoMessage(
 	ctx context.Context,
 	portal *bridgev2.Portal,
 	intent bridgev2.MatrixAPI,
 	msg libtiktok.Message,
 ) (*bridgev2.ConvertedMessage, error) {
-	log := zerolog.Ctx(ctx)
-
-	var (
-		data []byte
-		mime string
-		err  error
-	)
-	isPrivateVideo := msg.MessageSubtype == "private_video"
-	if isPrivateVideo {
-		data, mime, err = tc.apiClient.DownloadPrivateVideo(ctx, msg.MediaURL)
-	} else {
-		data, mime, err = tc.apiClient.DownloadVideo(ctx, msg.MediaURL)
+	if msg.MessageSubtype != "private_video" {
+		return convertVideoFallback(msg), nil
 	}
+
+	data, mime, err := tc.apiClient.DownloadPrivateVideo(ctx, msg.MediaURL)
 	if err != nil {
-		// A deleted, private or region-blocked post is not a bridge failure, and
-		// logging it at the same level as a real fault buries the ones worth
-		// chasing.
-		if errors.Is(err, libtiktok.ErrVideoUnavailable) {
-			log.Debug().Err(err).Str("url", msg.MediaURL).
-				Msg("TikTok post is unavailable; sending the link only")
-		} else {
-			log.Warn().Err(err).Str("url", msg.MediaURL).
-				Msg("Failed to download TikTok video; falling back to text")
-		}
+		zerolog.Ctx(ctx).Warn().Err(err).Str("url", msg.MediaURL).
+			Msg("Failed to download TikTok private video; falling back to text")
 		return convertVideoFallback(msg), nil
 	}
 
@@ -402,10 +373,6 @@ func (tc *TikTokClient) convertVideoMessage(
 	// instead when the room is encrypted (bridgev2 handles the distinction).
 	content.URL = mxcURL
 	content.File = encFile
-
-	if !isPrivateVideo {
-		applyTikTokVideoCaption(content, msg)
-	}
 
 	vmeta := messageMetaFromLib(msg)
 	return &bridgev2.ConvertedMessage{
@@ -493,8 +460,8 @@ func (tc *TikTokClient) convertPhotoMessage(
 	}, nil
 }
 
-// convertVideoFallback renders a TikTok video share as a plain-text message
-// containing the URL when media download is unavailable.
+// convertVideoFallback renders a TikTok video or post as a plain-text message
+// containing its title and URL.
 func convertVideoFallback(msg libtiktok.Message) *bridgev2.ConvertedMessage {
 	body := tiktokVideoCaptionBody(msg)
 	if body == "" {

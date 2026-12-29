@@ -3,6 +3,7 @@ package libtiktok
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -27,10 +28,9 @@ const photoPostContent = `{
 }`
 
 func TestParseMessageContent_photoPostAweType810(t *testing.T) {
-	// A nil client means the uid cannot be resolved to a handle, so the
-	// canonical link is skipped — the cover and caption must still come out.
+	// The cover, the sound name as caption, and a link built from the item ID.
 	msgType, text, mediaURL, mimeType := parseMessageContent(
-		context.Background(), nil, []byte(photoPostContent),
+		context.Background(), []byte(photoPostContent),
 	)
 	if msgType != "photo" {
 		t.Fatalf("msgType = %q, want photo", msgType)
@@ -41,8 +41,8 @@ func TestParseMessageContent_photoPostAweType810(t *testing.T) {
 	if mimeType == "" {
 		t.Fatal("mimeType is empty; the cover would upload with no type")
 	}
-	if text != "Never broke again" {
-		t.Fatalf("text = %q, want the sound name as the caption", text)
+	if !strings.HasPrefix(text, "Never broke again\nhttps://www.tiktok.com/@/photo/") {
+		t.Fatalf("text = %q, want the sound name then the post link", text)
 	}
 }
 
@@ -60,7 +60,7 @@ const tenorGifContent = `{
 
 func TestParseMessageContent_tenorGifAweType502(t *testing.T) {
 	msgType, text, mediaURL, mimeType := parseMessageContent(
-		context.Background(), nil, []byte(tenorGifContent),
+		context.Background(), []byte(tenorGifContent),
 	)
 	if msgType != "sticker" {
 		t.Fatalf("msgType = %q, want sticker", msgType)
@@ -80,7 +80,7 @@ func TestParseMessageContent_tenorGifAweType502(t *testing.T) {
 // to show — it should fall through to the unsupported notice instead.
 func TestParseMessageContent_gifWithoutURLIsNotASticker(t *testing.T) {
 	msgType, _, mediaURL, _ := parseMessageContent(
-		context.Background(), nil, []byte(`{"aweType":502,"display_name":"GIF"}`),
+		context.Background(), []byte(`{"aweType":502,"display_name":"GIF"}`),
 	)
 	if msgType == "sticker" || mediaURL != "" {
 		t.Fatalf("msgType = %q, mediaURL = %q; want no sticker without a URL", msgType, mediaURL)
