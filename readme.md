@@ -18,7 +18,7 @@ A Matrix bridge for TikTok Messages. Intended for usage with Beeper.
   - [x] Videos
   - [x] Stickers
   - [ ] Voice Notes
-  - [x] TikToks
+  - [x] TikToks (cover, linked caption, click to load for videos)
 - [x] Reactions
 - [x] Typing indicators
 - [x] Mark conversation as read
@@ -34,6 +34,8 @@ A Matrix bridge for TikTok Messages. Intended for usage with Beeper.
 Container images are published to **GitHub Container Registry**:
 
 `ghcr.io/httpjamesm/matrix-tiktok`
+
+These are the upstream images and do not include this fork's changes. For those, use the [fork's release binary](https://github.com/Dazaike/matrix-tiktok/releases) or `docker build .`.
 
 Use the image tag that matches the [GitHub release](https://github.com/httpjamesm/matrix-tiktok/releases) you want (for example `v1.0.0`). Mount your `bbctl`-generated config at `/data/config.yaml`:
 
@@ -67,6 +69,10 @@ Run `go run cmd/matrix-tiktok/main.go -c config.yaml`.
 Send an invitation to `@sh-tiktokbot:beeper.local` on Beeper and send "login".
 
 Sign into TikTok Messages, grab your cookie string, and paste it in.
+
+## Changelog
+
+See [CHANGELOG.md](./CHANGELOG.md). Latest: v1.1.1, click to load for shared videos and shared posts shown as cover plus linked caption.
 
 ## Legal Disclaimer
 

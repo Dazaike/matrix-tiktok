@@ -18,7 +18,7 @@ func main() {
 		Name:        "matrix-tiktok",
 		Description: "A Matrix–TikTok DM bridge powered by mautrix-go bridgev2",
 		URL:         "https://github.com/httpjamesm/matrix-tiktok",
-		Version:     "0.1.0",
+		Version:     "1.1.1",
 		Connector:   &connector.TikTokConnector{},
 	}
 	m.InitVersion(Tag, Commit, BuildTime)
