@@ -123,7 +123,7 @@ func (tc *TikTokClient) handleMatrixImageMessage(
 		return nil, fmt.Errorf("image captions are not yet supported on TikTok")
 	}
 
-	matrix := tc.userLogin.Bridge.Matrix.BotIntent()
+	matrix := tc.userLogin.Bridge.Bot
 	data, err := matrix.DownloadMedia(ctx, content.URL, content.File)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", bridgev2.ErrMediaDownloadFailed, err)
@@ -185,7 +185,7 @@ func (tc *TikTokClient) handleMatrixVideoMessage(
 		return nil, fmt.Errorf("video captions are not yet supported on TikTok")
 	}
 
-	matrix := tc.userLogin.Bridge.Matrix.BotIntent()
+	matrix := tc.userLogin.Bridge.Bot
 	data, err := matrix.DownloadMedia(ctx, content.URL, content.File)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", bridgev2.ErrMediaDownloadFailed, err)

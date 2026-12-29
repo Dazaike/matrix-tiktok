@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"maunium.net/go/mautrix"
 	"maunium.net/go/mautrix/bridgev2"
 	"maunium.net/go/mautrix/bridgev2/database"
 	"maunium.net/go/mautrix/event"
@@ -107,6 +108,9 @@ func TestConvertMessage_sharedPostShowsCoverWithoutHashtags(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: convertMessage: %v", name, err)
 		}
+		if _, marked := cm.Parts[0].Extra[unresolvedMediaKey]; marked != (tt.msg.Type == "video") {
+			t.Fatalf("%s: click to load marker = %v", name, marked)
+		}
 		got := cm.Parts[0].Content
 		if got.MsgType != event.MsgImage || got.URL != "mxc://test/cover" || got.Body != tt.label {
 			t.Fatalf("%s: msgtype=%s url=%s body=%q", name, got.MsgType, got.URL, got.Body)
@@ -145,5 +149,19 @@ func TestApplyTikTokVideoCaption(t *testing.T) {
 	wantHTML := `<a href="https://www.tiktok.com/@user/video/123?x=1&amp;y=2">A &lt; B</a>`
 	if content.FormattedBody != wantHTML {
 		t.Fatalf("FormattedBody = %q, want %q", content.FormattedBody, wantHTML)
+	}
+}
+
+func TestResolveMedia_refusesMessagesWithoutAVideo(t *testing.T) {
+	tc := &TikTokClient{apiClient: libtiktok.NewClient("sessionid=x", "")}
+	for name, content := range map[string]string{
+		"text":       `{"aweType":700,"text":"hi"}`,
+		"photo post": `{"aweType":810,"itemId":"2"}`,
+		"nothing":    "",
+	} {
+		msg := &database.Message{Metadata: &MessageMetadata{ContentJSON: content}}
+		if _, err := tc.ResolveMedia(context.Background(), nil, msg, nil); !errors.Is(err, mautrix.MNotFound) {
+			t.Fatalf("%s: err=%v, want not found", name, err)
+		}
 	}
 }

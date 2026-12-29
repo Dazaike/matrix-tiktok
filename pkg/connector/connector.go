@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"go.mau.fi/util/configupgrade"
+	"go.mau.fi/util/l10n"
 	"maunium.net/go/mautrix/bridgev2"
 	"maunium.net/go/mautrix/bridgev2/database"
 )
@@ -244,8 +245,8 @@ func (tc *TikTokConnector) GetLoginFlows() []bridgev2.LoginFlow {
 	return []bridgev2.LoginFlow{
 		{
 			ID:          loginFlowIDSession,
-			Name:        "Session cookie",
-			Description: "Log in by pasting the full Cookie header string from an authenticated TikTok browser or in-app browser session.",
+			Name:        l10n.Unlocalized("Session cookie"),
+			Description: l10n.Unlocalized("Log in by pasting the full Cookie header string from an authenticated TikTok browser or in-app browser session."),
 		},
 	}
 }

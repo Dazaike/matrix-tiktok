@@ -466,11 +466,11 @@ func (tc *TikTokClient) convertSharedPost(
 
 	applyTikTokVideoCaption(content, caption)
 
-	return &bridgev2.ConvertedMessage{
-		Parts: []*bridgev2.ConvertedMessagePart{
-			{Type: event.EventMessage, Content: content, DBMetadata: messageMetaFromLib(msg)},
-		},
-	}, nil
+	part := &bridgev2.ConvertedMessagePart{Type: event.EventMessage, Content: content, DBMetadata: messageMetaFromLib(msg)}
+	if msg.Type == "video" {
+		part.Extra = map[string]any{unresolvedMediaKey: map[string]any{"type": "tiktok_video"}}
+	}
+	return &bridgev2.ConvertedMessage{Parts: []*bridgev2.ConvertedMessagePart{part}}, nil
 }
 
 // convertVideoFallback renders a TikTok video or post as its linked caption in a

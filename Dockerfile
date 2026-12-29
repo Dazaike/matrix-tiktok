@@ -10,7 +10,7 @@
 # bridge listens for appservice HTTP transactions (see appservice.port). Beeper /
 # websocket setups usually do not listen on appservice.port at all.
 
-FROM golang:1.25-bookworm AS builder
+FROM golang:1.27-bookworm AS builder
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \

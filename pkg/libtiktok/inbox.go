@@ -221,6 +221,13 @@ func parseMessageContent(ctx context.Context, contentBytes []byte) (msgType, tex
 	return
 }
 
+// ParseContentJSON reads the type, text and link back out of a stored message
+// payload.
+func ParseContentJSON(ctx context.Context, content []byte) (msgType, text, mediaURL string) {
+	msgType, text, mediaURL, _ = parseMessageContent(ctx, content)
+	return
+}
+
 // sharedPostURL links a shared post by item ID alone. TikTok accepts an empty
 // @handle, so no profile lookup is needed: that API often answers 403, which
 // used to leave shared posts with no link at all.

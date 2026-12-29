@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"go.mau.fi/util/l10n"
 	"maunium.net/go/mautrix/bridgev2"
 	"maunium.net/go/mautrix/bridgev2/database"
 
@@ -36,18 +37,18 @@ func (tl *TikTokLogin) Start(ctx context.Context) (*bridgev2.LoginStep, error) {
 	return &bridgev2.LoginStep{
 		Type:   bridgev2.LoginStepTypeUserInput,
 		StepID: "com.github.httpjamesm.matrix_tiktok.enter_cookies",
-		Instructions: "Paste the full Cookie header string from an authenticated TikTok browser session.\n\n" +
+		Instructions: l10n.Unlocalized("Paste the full Cookie header string from an authenticated TikTok browser session.\n\n" +
 			"How to get it:\n" +
 			"1. Open TikTok in a browser (or in-app browser) and log in.\n" +
 			"2. Open DevTools → Network tab, reload the page, and click any request to www.tiktok.com.\n" +
-			"3. In the Request Headers panel, find the Cookie: header and copy its entire value.",
+			"3. In the Request Headers panel, find the Cookie: header and copy its entire value."),
 		UserInputParams: &bridgev2.LoginUserInputParams{
 			Fields: []bridgev2.LoginInputDataField{
 				{
 					Type:        bridgev2.LoginInputFieldTypePassword,
 					ID:          "cookies",
-					Name:        "Cookie string",
-					Description: "The full value of the Cookie: request header from an authenticated tiktok.com browser request",
+					Name:        l10n.Unlocalized("Cookie string"),
+					Description: l10n.Unlocalized("The full value of the Cookie: request header from an authenticated tiktok.com browser request"),
 				},
 			},
 		},
@@ -112,7 +113,7 @@ func (tl *TikTokLogin) finishLogin(ctx context.Context) (*bridgev2.LoginStep, er
 	return &bridgev2.LoginStep{
 		Type:         bridgev2.LoginStepTypeComplete,
 		StepID:       "com.github.httpjamesm.matrix_tiktok.complete",
-		Instructions: fmt.Sprintf("Successfully logged in as @%s", self.UniqueID),
+		Instructions: l10n.Unlocalized(fmt.Sprintf("Successfully logged in as @%s", self.UniqueID)),
 		CompleteParams: &bridgev2.LoginCompleteParams{
 			UserLoginID: ul.ID,
 			UserLogin:   ul,
