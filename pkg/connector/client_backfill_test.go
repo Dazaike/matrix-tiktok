@@ -15,10 +15,13 @@ func TestConnectorInitialBackfillDefaultsAndClamp(t *testing.T) {
 	if got := tc.initialBackfillMaxPages(false); got != defaultInitialBackfillMaxPages {
 		t.Fatalf("initialBackfillMaxPages(false) = %d, want %d", got, defaultInitialBackfillMaxPages)
 	}
+<<<<<<< HEAD
 	// A cold start uses its own default rather than falling through to the
 	// safety clamp. The clamp exists to bound a value someone configured; using
 	// it as the unconfigured default meant a first connect walked up to 10000
 	// pages per conversation back to back.
+=======
+>>>>>>> pr7
 	if got := tc.initialBackfillMaxPages(true); got != defaultColdStartBackfillMaxPages {
 		t.Fatalf("initialBackfillMaxPages(true) = %d, want %d", got, defaultColdStartBackfillMaxPages)
 	}
