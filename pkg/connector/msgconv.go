@@ -413,14 +413,13 @@ func stripHashtags(text string) string {
 }
 
 // convertSharedPost renders a shared video or photo post as the cover image
-// TikTok puts in the DM payload, captioned with the hashtag-free title and link.
-// Without a usable cover the caption is sent alone as text.
+// TikTok puts in the DM payload, captioned with the hashtag-free title linked to
+// msg.MediaURL. Without a usable cover the caption is sent alone as text.
 func (tc *TikTokClient) convertSharedPost(
 	ctx context.Context,
 	portal *bridgev2.Portal,
 	intent bridgev2.MatrixAPI,
 	msg libtiktok.Message,
-	link string,
 ) (*bridgev2.ConvertedMessage, error) {
 	var post struct {
 		Cover struct {
@@ -434,7 +433,6 @@ func (tc *TikTokClient) convertSharedPost(
 
 	caption := msg
 	caption.Text = stripHashtags(msg.Text)
-	caption.MediaURL = link
 	if len(post.Cover.URLList) == 0 {
 		return convertVideoFallback(caption), nil
 	}
@@ -486,18 +484,13 @@ func (tc *TikTokClient) convertSharedPost(
 	}, nil
 }
 
-// convertVideoFallback renders a TikTok video or post as a plain-text message
-// containing its title and URL.
+// convertVideoFallback renders a TikTok video or post as its linked caption in a
+// text message.
 func convertVideoFallback(msg libtiktok.Message) *bridgev2.ConvertedMessage {
-	body := tiktokVideoCaptionBody(msg)
-	if body == "" {
-		body = "[video]"
-	}
-
 	fmeta := messageMetaFromLib(msg)
 	content := &event.MessageEventContent{
 		MsgType: event.MsgText,
-		Body:    body,
+		Body:    tiktokVideoCaptionBody(msg),
 	}
 	if formattedBody := tiktokVideoCaptionHTML(msg); formattedBody != "" {
 		content.Format = event.FormatHTML
@@ -564,42 +557,35 @@ func convertImageFallback(msg libtiktok.Message) *bridgev2.ConvertedMessage {
 }
 
 func applyTikTokVideoCaption(content *event.MessageEventContent, msg libtiktok.Message) {
-	body := tiktokVideoCaptionBody(msg)
-	if body == "" {
-		return
-	}
 	content.FileName = content.Body
-	content.Body = body
-	content.Format = event.FormatHTML
-	content.FormattedBody = tiktokVideoCaptionHTML(msg)
+	content.Body = tiktokVideoCaptionBody(msg)
+	if formattedBody := tiktokVideoCaptionHTML(msg); formattedBody != "" {
+		content.Format = event.FormatHTML
+		content.FormattedBody = formattedBody
+	}
 }
 
+// tiktokVideoCaptionBody is the visible text of a post: its caption, else what
+// kind of post it is. The URL is never shown; it sits behind this text.
 func tiktokVideoCaptionBody(msg libtiktok.Message) string {
-	text := strings.TrimSpace(msg.Text)
-	mediaURL := strings.TrimSpace(msg.MediaURL)
-	switch {
-	case text != "" && mediaURL != "":
-		return text + "\n" + mediaURL
+	switch text := strings.TrimSpace(msg.Text); {
 	case text != "":
 		return text
+	case msg.Type == "photo":
+		return "Photo"
 	default:
-		return mediaURL
+		return "Video"
 	}
 }
 
+// tiktokVideoCaptionHTML hyperlinks the visible text to the post, or returns ""
+// when there is no URL.
 func tiktokVideoCaptionHTML(msg libtiktok.Message) string {
-	text := strings.TrimSpace(msg.Text)
 	mediaURL := strings.TrimSpace(msg.MediaURL)
-	switch {
-	case text != "" && mediaURL != "":
-		return event.TextToHTML(text) + `<br><a href="` + html.EscapeString(mediaURL) + `">` + html.EscapeString(mediaURL) + `</a>`
-	case text != "":
-		return event.TextToHTML(text)
-	case mediaURL != "":
-		return `<a href="` + html.EscapeString(mediaURL) + `">` + html.EscapeString(mediaURL) + `</a>`
-	default:
+	if mediaURL == "" {
 		return ""
 	}
+	return `<a href="` + html.EscapeString(mediaURL) + `">` + event.TextToHTML(tiktokVideoCaptionBody(msg)) + `</a>`
 }
 
 // convertUnknownMessage produces a fallback m.notice for message types that

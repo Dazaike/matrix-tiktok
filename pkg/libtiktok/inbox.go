@@ -197,24 +197,16 @@ func parseMessageContent(ctx context.Context, contentBytes []byte) (msgType, tex
 	case 810:
 		// A shared photo post (photomode — the swipeable stills with a sound).
 		// It carries the same itemId/uid shape as a video but lives under
-		// /photo/, and crucially it ships its own pre-signed cover URL, so the
-		// picture can be fetched directly instead of scraped off the web page.
+		// /photo/. Like a video, mediaURL is the post link; the pre-signed cover
+		// is read from the content JSON when the message is converted.
 		msgType = "photo"
-		if list := stringListFromContent(content, "cover_url"); len(list) > 0 {
-			mediaURL = list[0]
-			mimeType = guessStickerMIMEFromURL(mediaURL)
-		}
 		if itemID, ok := content["itemId"].(string); ok && itemID != "" {
-			text = sharedPostURL("photo", itemID)
+			mediaURL = sharedPostURL("photo", itemID)
 		}
 		// content_name is the sound, which is the only caption TikTok sends for
-		// these. Better than an empty bubble under the picture.
-		if value, ok := content["content_name"].(string); ok && value != "" {
-			if text != "" {
-				text = value + "\n" + text
-			} else {
-				text = value
-			}
+		// these.
+		if value, ok := content["content_name"].(string); ok {
+			text = value
 		}
 	default:
 		msgType = fmt.Sprintf("type_%d", int(aweTypeF))
